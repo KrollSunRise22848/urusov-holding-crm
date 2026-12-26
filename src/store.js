@@ -3,12 +3,28 @@ import { seed } from './model.js';
 export const client=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_ANON_KEY?createClient(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY):null;
 const KEY='urusov-demo-v1';
 export let records=[],user=null,profile=null;
+export let discordRoster=null,discordRosterAt=null,discordRosterError='';
 export const isDemo=!client;
 export async function refresh(){
+ discordRoster=null;discordRosterAt=null;discordRosterError='';
  if(!client){user={id:'demo'};profile={display_name:'Arseniy_Urusov',role:'owner'};const saved=localStorage.getItem(KEY);records=saved?JSON.parse(saved):seed();return;}
- const {data:{session},error}=await client.auth.getSession();if(error)throw error;user=session?.user;if(!user){records=[];return;}
+ const {data:{session},error}=await client.auth.getSession();if(error)throw error;user=session?.user;if(!user){records=[];profile=null;return;}
  const p=await client.from('profiles').select('*').eq('id',user.id).single();if(p.error)throw p.error;profile=p.data;
  const r=await client.from('records').select('*').order('created_at',{ascending:false});if(r.error)throw r.error;records=r.data;
+ await refreshDiscordRoster();
+}
+export async function refreshDiscordRoster(){
+ if(!client||!user||!['owner','deputy','member'].includes(profile?.role)){discordRoster=null;discordRosterAt=null;discordRosterError='';return;}
+ try {
+  const {data,error}=await client.functions.invoke('urusov-roster',{body:{}});
+  if(error){
+    let message='Не удалось загрузить состав Discord. Попробуйте обновить данные.';
+    try{const b=await error.context?.json();if(b?.error&&typeof b.error==='string'&&b.error.length<180)message=b.error;}catch{}
+    throw Error(message);
+  }
+  if(!Array.isArray(data?.members))throw Error('Discord вернул неверный список участников.');
+  discordRoster=data.members;discordRosterAt=data.refreshedAt;discordRosterError='';
+ }catch(err){discordRoster=null;discordRosterAt=null;discordRosterError=err.message||'Список Discord недоступен.';}
 }
 export async function put(record){
  const next={...record,id:record.id||crypto.randomUUID(),creator:record.creator||user.id,created_at:record.created_at||new Date().toISOString()};
