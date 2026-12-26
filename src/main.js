@@ -1,7 +1,7 @@
 import {createIcons,LayoutDashboard,ScrollText,Users,ClipboardCheck,Wallet,ShieldBan,BookOpen,Newspaper,UserPlus,Settings,ChevronRight,ArrowUpRight,Plus,Search,Bell,Menu,X,Check,Clock,ArrowRight,Download,LogIn,LogOut,RefreshCw,FileImage,Trash2,Pencil,ShieldCheck,Package,Truck,Factory,CheckCheck,ExternalLink} from 'lucide';
 import './style.css';
 import {statuses,canTransition,escapeHtml as e,money} from './model.js';
-import {client,isDemo,records,user,profile,refresh,put,remove,upload,fileUrl,discordRoster,discordRosterAt,discordRosterError,refreshDiscordRoster} from './store.js';
+import {client,isDemo,records,user,profile,refresh,put,remove,upload,fileUrl,discordRoster,discordRosterAt,discordRosterError,refreshDiscordRoster,refreshApplications} from './store.js';
 const icons={LayoutDashboard,ScrollText,Users,ClipboardCheck,Wallet,ShieldBan,BookOpen,Newspaper,UserPlus,Settings,ChevronRight,ArrowUpRight,Plus,Search,Bell,Menu,X,Check,Clock,ArrowRight,Download,LogIn,LogOut,RefreshCw,FileImage,Trash2,Pencil,ShieldCheck,Package,Truck,Factory,CheckCheck,ExternalLink};
 const nav=[['dashboard','Обзор','layout-dashboard'],['contracts','Контракты','scroll-text'],['members','Состав семьи','users'],['reports','Отчёты','clipboard-check'],['treasury','Казна','wallet'],['blacklist','Чёрный список','shield-ban'],['rules','Устав семьи','book-open'],['news','Новости','newspaper'],['applications','Заявки','user-plus']];
 const kindFor={contracts:'contract',members:'member',reports:'report',treasury:'treasury',blacklist:'blacklist',rules:'rule',news:'news',applications:'application'};
@@ -72,7 +72,7 @@ document.addEventListener('click',async event=>{const b=event.target.closest('[d
  if(action==='transition')return await transition(records.find(r=>r.id===id),b.dataset.status);
  if(action==='delete')return openDialog('Удалить запись?',`<p>Запись будет удалена. Связанные отчёты сохранятся.</p><div class="form-actions">${btn('Отмена','close')}${btn('Удалить запись','confirm-delete','danger',`data-id="${id}"`)}</div>`);
  if(action==='confirm-delete'){await remove(id);$('#modal').close();render();return toast('Запись удалена');}
- if(['approve-application','reject-application'].includes(action)){const r=records.find(r=>r.id===id);await put({...r,status:action==='approve-application'?'approved':'rejected'});render();return toast(action==='approve-application'?'Заявка принята. Выдайте доступ в настройках CRM.':'Заявка отклонена');}
+ if(['approve-application','reject-application'].includes(action)){const r=records.find(r=>r.id===id);await put({...r,status:action==='approve-application'?'approved':'rejected'});render();return toast(action==='approve-application'?'Заявка принята. Бот оформит роль «Обзвон» и уведомление.':'Заявка отклонена');}
  if(action==='refresh'){await refresh();render();return toast('Данные обновлены');}
  if(action==='login'){const {error}=await client.auth.signInWithOAuth({provider:'discord',options:{redirectTo:location.origin+location.pathname}});if(error)throw error;}
  if(action==='logout'){const {error}=await client.auth.signOut();if(error)throw error;await refresh();render();}
@@ -96,3 +96,6 @@ document.addEventListener('submit',async event=>{const form=event.target;if(!['e
 window.addEventListener('hashchange',async()=>{const next=location.hash.slice(1)||'dashboard';if(next===page)return;page=next;query='';filter='all';render();if(next==='members'&&!isDemo){await refreshDiscordRoster();if(page==='members')render();}});
 $('#modal').addEventListener('click',event=>{if(event.target===$('#modal')){const rect=$('#modal').getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)$('#modal').close();}});
 try{await refresh();render();}catch(err){$('#app').innerHTML=`<div class="login"><h1>Не удалось загрузить штаб</h1><p>${e(err.message)}</p><p>Проверьте подключение и настройку базы по README.</p><button class="button" onclick="location.reload()">Повторить</button></div>`;}
+
+let applicationPoll=false;
+setInterval(async()=>{if(applicationPoll||isDemo||!user||document.visibilityState!=='visible'||!['applications','dashboard'].includes(page)||$('#modal')?.open)return;applicationPoll=true;try{const changed=await refreshApplications();if(changed&&['applications','dashboard'].includes(page)&&!$('#modal')?.open)render();}catch{}finally{applicationPoll=false;}},10000);

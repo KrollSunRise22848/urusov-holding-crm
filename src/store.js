@@ -26,9 +26,21 @@ export async function refreshDiscordRoster(){
   discordRoster=data.members;discordRosterAt=data.refreshedAt;discordRosterError='';
  }catch(err){discordRoster=null;discordRosterAt=null;discordRosterError=err.message||'Список Discord недоступен.';}
 }
+export async function refreshApplications(){
+ if(!client||!user)return false;
+ const {data,error}=await client.from('records').select('*').eq('kind','application').order('created_at',{ascending:false});if(error)throw error;
+ const old=records.filter(r=>r.kind==='application');
+ if(JSON.stringify(old)===JSON.stringify(data))return false;
+ records=[...records.filter(r=>r.kind!=='application'),...data];return true;
+}
 export async function put(record){
- if(client&&record.creator===null&&record.kind==='application'&&record.data?.source==='discord'){
-  const {data,error}=await client.from('records').update({data:record.data,status:record.status}).eq('id',record.id).select('id').single();if(error||!data)throw error||Error('Не удалось обновить заявку.');await refresh();return record;
+ const existing=record.id&&records.find(r=>r.id===record.id&&r.kind==='application');
+ if(client&&record.kind==='application'&&existing){
+  const deciding=record.status!==existing.status;
+  const patch=deciding?{status:record.status}:{data:record.data};
+  let request=client.from('records').update(patch).eq('id',record.id);
+  if(deciding)request=request.eq('status','pending');
+  const {data,error}=await request.select('id').maybeSingle();if(error)throw error;if(!data){await refresh();throw Error('Заявка уже рассмотрена или недоступна.');}await refresh();return record;
  }
  const next={...record,id:record.id||crypto.randomUUID(),creator:record.creator||user.id,created_at:record.created_at||new Date().toISOString()};
  if(client){const {error}=await client.from('records').upsert(next);if(error)throw error;await refresh();}
