@@ -7,6 +7,17 @@ export let discordRoster=null,discordRosterAt=null,discordRosterError='';
 export const isDemo=!client;
 export let treasuryRequests=[],treasuryRequestsError='';
 export let discordReports=[],discordReportsError='';
+
+export let discordContracts=[],discordContractsError='';
+export async function refreshDiscordContracts(){
+ if(!client||!user||!['owner','deputy','member'].includes(profile?.role)){const changed=discordContracts.length>0||!!discordContractsError;discordContracts=[];discordContractsError='';return changed;}
+ const old=JSON.stringify(discordContracts),oldError=discordContractsError;
+ try{const {data,error}=await client.from('discord_contract_runs').select('id,player,game_id,contract_name,files,status,finished_at,created_at').order('created_at',{ascending:false}).limit(150);if(error)throw error;discordContracts=data??[];discordContractsError='';}
+ catch{discordContractsError='Не удалось загрузить контракты Discord. Обновите страницу.';}
+ return old!==JSON.stringify(discordContracts)||oldError!==discordContractsError;
+}
+export async function discordContractFileUrl(file){if(!client)throw Error('Нет подключения');const {data,error}=await client.storage.from('discord-contract-evidence').createSignedUrl(file.path,300);if(error)throw error;return data.signedUrl;}
+
 export async function refreshDiscordReports(){
  if(!client||!user||!['owner','deputy','member'].includes(profile?.role)){const changed=discordReports.length>0||!!discordReportsError;discordReports=[];discordReportsError='';return changed;}
  const old=JSON.stringify(discordReports),oldError=discordReportsError;
@@ -28,7 +39,7 @@ export async function refreshTreasury(includeLedger=true){
 }
 
 export async function refresh(){
- discordRoster=null;discordRosterAt=null;discordRosterError='';treasuryRequests=[];treasuryRequestsError='';discordReports=[];discordReportsError='';
+ discordRoster=null;discordRosterAt=null;discordRosterError='';treasuryRequests=[];treasuryRequestsError='';discordReports=[];discordReportsError='';discordContracts=[];discordContractsError='';
  if(!client){user={id:'demo'};profile={display_name:'Arseniy_Urusov',role:'owner'};const saved=localStorage.getItem(KEY);records=saved?JSON.parse(saved):seed();return;}
  const {data:{session},error}=await client.auth.getSession();if(error)throw error;user=session?.user;if(!user){records=[];profile=null;return;}
  const p=await client.from('profiles').select('*').eq('id',user.id).single();if(p.error)throw p.error;profile=p.data;
@@ -36,6 +47,7 @@ export async function refresh(){
  await refreshDiscordRoster();
  await refreshTreasury(false);
  await refreshDiscordReports();
+ await refreshDiscordContracts();
 }
 export async function refreshDiscordRoster(){
  if(!client||!user||!['owner','deputy','member'].includes(profile?.role)){discordRoster=null;discordRosterAt=null;discordRosterError='';return;}
