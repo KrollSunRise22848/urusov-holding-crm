@@ -12,7 +12,7 @@ export let discordContracts=[],discordContractsError='';
 export async function refreshDiscordContracts(){
  if(!client||!user||!['owner','deputy','member'].includes(profile?.role)){const changed=discordContracts.length>0||!!discordContractsError;discordContracts=[];discordContractsError='';return changed;}
  const old=JSON.stringify(discordContracts),oldError=discordContractsError;
- try{const {data,error}=await client.from('discord_contract_runs').select('id,player,game_id,contract_name,files,status,finished_at,created_at').order('created_at',{ascending:false}).limit(150);if(error)throw error;discordContracts=data??[];discordContractsError='';}
+ try{const {data,error}=await client.from('discord_contract_runs').select('id,player,game_id,contract_name,files,status,finished_at,created_at,finished_by_name,thread_id').order('created_at',{ascending:false}).limit(150);if(error)throw error;discordContracts=data??[];discordContractsError='';}
  catch{discordContractsError='Не удалось загрузить контракты Discord. Обновите страницу.';}
  return old!==JSON.stringify(discordContracts)||oldError!==discordContractsError;
 }
