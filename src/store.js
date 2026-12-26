@@ -27,6 +27,9 @@ export async function refreshDiscordRoster(){
  }catch(err){discordRoster=null;discordRosterAt=null;discordRosterError=err.message||'Список Discord недоступен.';}
 }
 export async function put(record){
+ if(client&&record.creator===null&&record.kind==='application'&&record.data?.source==='discord'){
+  const {data,error}=await client.from('records').update({data:record.data,status:record.status}).eq('id',record.id).select('id').single();if(error||!data)throw error||Error('Не удалось обновить заявку.');await refresh();return record;
+ }
  const next={...record,id:record.id||crypto.randomUUID(),creator:record.creator||user.id,created_at:record.created_at||new Date().toISOString()};
  if(client){const {error}=await client.from('records').upsert(next);if(error)throw error;await refresh();}
  else {const updated=[...records.filter(r=>r.id!==next.id),next];localStorage.setItem(KEY,JSON.stringify(updated));records=updated;}
