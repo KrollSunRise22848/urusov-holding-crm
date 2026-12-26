@@ -106,3 +106,7 @@ commit;
 
 -- After your first Discord login, run separately with your actual UUID from Authentication > Users:
 -- update public.profiles set role='owner' where id='YOUR-USER-UUID';
+
+-- Supabase default privileges can grant EXECUTE directly to API roles.
+revoke all on function public.crm_role(),public.crm_reviewer(),public.crm_member(),public.crm_signup(),public.crm_guard_record() from anon;
+revoke all on function public.crm_signup(),public.crm_guard_record() from authenticated;
